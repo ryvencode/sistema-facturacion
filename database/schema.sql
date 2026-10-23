@@ -1,0 +1,94 @@
+
+-- Sistema de facturación
+-- Esquema inicial de la base de datos
+
+--Tabla de Clientes
+CREATE TABLE IF NOT EXISTS clientes (
+    id INTEGER PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    documento TEXT UNIQUE,
+    telefono TEXT,
+    direccion TEXT,
+    correo TEXT,
+    activo INTEGER NOT NULL DEFAULT 1
+        CHECK (activo IN (0, 1)),
+    fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabla de Productos e inventario
+CREATE TABLE IF NOT EXISTS productos (
+    id INTEGER PRIMARY KEY,
+    codigo TEXT NOT NULL UNIQUE,
+    nombre TEXT NOT NULL,
+    descripcion TEXT,
+    precio_centavos INTEGER NOT NULL
+        CHECK (precio_centavos >= 0),
+    cantidad_existencias INTEGER NOT NULL DEFAULT 0
+        CHECK (cantidad_existencias >= 0),
+    activo INTEGER NOT NULL DEFAULT 1
+        CHECK (activo IN (0, 1)),
+    fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+--Tabla Cabecera de las facturas
+CREATE TABLE IF NOT EXISTS facturas (
+    id INTEGER PRIMARY KEY,
+    numero_factura TEXT NOT NULL UNIQUE,
+    cliente_id INTEGER NOT NULL,
+    fecha_emision TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    estado TEXT NOT NULL DEFAULT 'emitida'
+        CHECK (estado IN ('borrador', 'emitida', 'anulada')),
+    subtotal_centavos INTEGER NOT NULL
+        CHECK (subtotal_centavos >= 0),
+    impuesto_centavos INTEGER NOT NULL DEFAULT 0
+        CHECK (impuesto_centavos >= 0),
+    total_centavos INTEGER NOT NULL
+        CHECK (total_centavos >= 0),
+    observaciones TEXT,
+
+    FOREIGN KEY (cliente_id)
+        REFERENCES clientes(id)
+        ON DELETE RESTRICT,
+
+    CHECK (
+        total_centavos =
+        subtotal_centavos + impuesto_centavos
+    )
+);
+
+-- Tabla Detalles de cada factura
+CREATE TABLE IF NOT EXISTS detalles_factura (
+    id INTEGER PRIMARY KEY,
+    factura_id INTEGER NOT NULL,
+    producto_id INTEGER NOT NULL,
+    cantidad INTEGER NOT NULL
+        CHECK (cantidad > 0),
+    precio_unitario_centavos INTEGER NOT NULL
+        CHECK (precio_unitario_centavos >= 0),
+    subtotal_linea_centavos INTEGER NOT NULL
+        CHECK (
+            subtotal_linea_centavos =
+            cantidad * precio_unitario_centavos
+        ),
+
+    FOREIGN KEY (factura_id)
+        REFERENCES facturas(id)
+        ON DELETE RESTRICT,
+
+    FOREIGN KEY (producto_id)
+        REFERENCES productos(id)
+        ON DELETE RESTRICT
+);
+
+-- Índices para agilizar las consultas frecuentes
+CREATE INDEX IF NOT EXISTS idx_facturas_cliente
+    ON facturas(cliente_id);
+
+CREATE INDEX IF NOT EXISTS idx_facturas_fecha
+    ON facturas(fecha_emision);
+
+CREATE INDEX IF NOT EXISTS idx_detalles_factura
+    ON detalles_factura(factura_id);
+
+CREATE INDEX IF NOT EXISTS idx_detalles_producto
+    ON detalles_factura(producto_id);

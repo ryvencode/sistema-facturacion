@@ -2,12 +2,187 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from database.init_db import initialize_database
+from repositories import user_repository
 from ui.customers_view import CustomersView
+from ui.login_view import LoginView
+from ui.users_view import UsersView
 
+ADMIN_OPTIONS = [
+    "Usuarios",
+    "Mantenedor",
+    "Ventas",
+    "Compras",
+    "Clientes",
+    "Proveedores",
+    "Reportes",
+    "Acerca de"
+]
+
+EMPLOYEE_OPTIONS = [
+    "Ventas",
+    "Compras",
+    "Clientes",
+    "Proveedores",
+    "Acerca de"
+]
+
+def show_login(root):
+    login_view = None
+
+    def on_login_success(usuario):
+        login_view.destroy()
+        show_dashboard(root, usuario)
+
+    login_view = LoginView(root, on_login_success)
+    login_view.pack(fill="both", expand=True)
+
+def show_dashboard(root, usuario):
+    dashboard = ttk.Frame(root, padding=25)
+    dashboard.pack(fill="both", expand=True)
+
+    dashboard.columnconfigure(0, weight=1)
+
+    ttk.Label(
+        dashboard,
+        text="Sistema de Facturación",
+        font=("Segoe UI", 20, "bold"),
+    ).grid(row=0, column=0, pady=(20, 5))
+
+    ttk.Label(
+        dashboard,
+        text=(
+            f"Usuario: {usuario['nombre_usuario']}  |  "
+            f"Rol: {usuario['rol'].capitalize()}"
+        ),
+    ).grid(row=1, column=0, pady=(0, 25))
+
+    options = (
+        ADMIN_OPTIONS
+        if usuario["rol"] == "admin"
+        else EMPLOYEE_OPTIONS
+    )
+
+    menu_frame = ttk.Frame(dashboard)
+    menu_frame.grid(row=2, column=0, sticky="nsew")
+
+    for index, option in enumerate(options):
+        row = index // 2
+        column = index % 2
+
+        button = ttk.Button(
+            menu_frame,
+            text=option,
+            command=lambda selected=option: open_section(
+                root,
+                dashboard,
+                usuario,
+                selected,
+            ),
+        )
+        button.grid(
+            row=row,
+            column=column,
+            padx=8,
+            pady=8,
+            sticky="ew",
+            ipadx=15,
+            ipady=12,
+        )
+
+    menu_frame.columnconfigure(0, weight=1)
+    menu_frame.columnconfigure(1, weight=1)
+
+    ttk.Button(
+        dashboard,
+        text="Cerrar sesión",
+        command=lambda: logout(root, dashboard),
+    ).grid(row=3, column=0, pady=(25, 10))
+
+def open_section(root, dashboard, usuario, section):
+    if section == "Acerca de":
+        messagebox.showinfo(
+            "Acerca de",
+            "Sistema de Facturación\n"
+            "Aplicación de escritorio para Windows.",
+            parent=root,
+        )
+        return
+
+    if section == "Clientes":
+        dashboard.destroy()
+        show_customers(root, usuario)
+        return
+
+    if section == "Usuarios":
+        try:
+            user_repository.list_users(usuario.get("id"))
+        except PermissionError:
+            messagebox.showerror(
+                "Acceso denegado",
+                "No tiene permisos para gestionar usuarios.",
+                parent=root,
+            )
+            return
+
+        dashboard.destroy()
+        show_users(root, usuario)
+        return
+
+    messagebox.showinfo(
+        section,
+        f"El módulo de {section.lower()} todavía está en desarrollo.",
+        parent=root,
+    )
+
+def show_customers(root, usuario):
+    customers_screen = ttk.Frame(root)
+    customers_screen.pack(fill="both", expand=True)
+
+    ttk.Button(
+        customers_screen,
+        text="← Volver al menú",
+        command=lambda: return_to_dashboard(
+            customers_screen,
+            root,
+            usuario,
+        ),
+    ).pack(anchor="w", padx=10, pady=10)
+
+    CustomersView(customers_screen).pack(
+        fill="both",
+        expand=True,
+    )
+
+def show_users(root, usuario):
+    users_screen = ttk.Frame(root)
+    users_screen.pack(fill="both", expand=True)
+
+    ttk.Button(
+        users_screen,
+        text="← Volver al menú",
+        command=lambda: return_to_dashboard(
+            users_screen,
+            root,
+            usuario,
+        ),
+    ).pack(anchor="w", padx=10, pady=10)
+
+    UsersView(users_screen, usuario).pack(
+        fill="both",
+        expand=True,
+    )
+
+def return_to_dashboard(screen, root, usuario):
+    screen.destroy()
+    show_dashboard(root, usuario)
+
+def logout(root, dashboard):
+    dashboard.destroy()
+    show_login(root)
 
 def main():
     root = tk.Tk()
-    root.title("Sistema de Facturacion")
+    root.title("Sistema de Facturación")
     root.geometry("1050x700")
     root.minsize(850, 550)
 
@@ -29,10 +204,8 @@ def main():
         root.destroy()
         return
 
-    CustomersView(root).pack(fill="both", expand=True)
-
+    show_login(root)
     root.mainloop()
-
 
 if __name__ == "__main__":
     main()

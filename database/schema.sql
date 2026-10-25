@@ -1,4 +1,3 @@
-
 -- Sistema de facturación
 -- Esquema inicial de la base de datos
 
@@ -80,7 +79,7 @@ CREATE TABLE IF NOT EXISTS detalles_factura (
         ON DELETE RESTRICT
 );
 
--- Índices para agilizar las consultas frecuentes
+-- Indices para agilizar las consultas frecuentes
 CREATE INDEX IF NOT EXISTS idx_facturas_cliente
     ON facturas(cliente_id);
 
@@ -92,3 +91,15 @@ CREATE INDEX IF NOT EXISTS idx_detalles_factura
 
 CREATE INDEX IF NOT EXISTS idx_detalles_producto
     ON detalles_factura(producto_id);
+
+-- Tabla de usuarios
+CREATE TABLE IF NOT EXISTS usuarios (
+    id INTEGER PRIMARY KEY,
+    nombre_usuario TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    rol TEXT NOT NULL
+        CHECK (rol IN ('admin', 'empleado')),
+    activo INTEGER NOT NULL DEFAULT 1
+        CHECK (activo IN (0, 1)),
+    fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

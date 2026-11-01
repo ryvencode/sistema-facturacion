@@ -5,11 +5,13 @@ from database.init_db import initialize_database
 from repositories import user_repository
 from ui.customers_view import CustomersView
 from ui.login_view import LoginView
+from ui.products_view import ProductsView
 from ui.users_view import UsersView
 
 ADMIN_OPTIONS = [
     "Usuarios",
     "Mantenedor",
+    "Productos",
     "Ventas",
     "Compras",
     "Clientes",
@@ -113,6 +115,19 @@ def open_section(root, dashboard, usuario, section):
         show_customers(root, usuario)
         return
 
+    if section == "Productos":
+        if usuario["rol"] != "admin":
+            messagebox.showerror(
+                "Acceso denegado",
+                "No tiene permisos para gestionar productos.",
+                parent=root,
+            )
+            return
+
+        dashboard.destroy()
+        show_products(root, usuario)
+        return
+
     if section == "Usuarios":
         try:
             user_repository.list_users(usuario.get("id"))
@@ -168,6 +183,25 @@ def show_users(root, usuario):
     ).pack(anchor="w", padx=10, pady=10)
 
     UsersView(users_screen, usuario).pack(
+        fill="both",
+        expand=True,
+    )
+
+def show_products(root, usuario):
+    products_screen = ttk.Frame(root)
+    products_screen.pack(fill="both", expand=True)
+
+    ttk.Button(
+        products_screen,
+        text="← Volver al menú",
+        command=lambda: return_to_dashboard(
+            products_screen,
+            root,
+            usuario,
+        ),
+    ).pack(anchor="w", padx=10, pady=10)
+
+    ProductsView(products_screen).pack(
         fill="both",
         expand=True,
     )

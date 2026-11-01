@@ -14,6 +14,19 @@ CREATE TABLE IF NOT EXISTS clientes (
     fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Tabla de proveedores
+CREATE TABLE IF NOT EXISTS proveedores (
+    id INTEGER PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    documento TEXT UNIQUE,
+    telefono TEXT,
+    direccion TEXT,
+    correo TEXT,
+    activo INTEGER NOT NULL DEFAULT 1
+        CHECK (activo IN (0, 1)),
+    fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Tabla de Productos e inventario
 CREATE TABLE IF NOT EXISTS productos (
     id INTEGER PRIMARY KEY,

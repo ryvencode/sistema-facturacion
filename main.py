@@ -6,6 +6,7 @@ from repositories import user_repository
 from ui.customers_view import CustomersView
 from ui.login_view import LoginView
 from ui.products_view import ProductsView
+from ui.suppliers_view import SuppliersView
 from ui.users_view import UsersView
 
 ADMIN_OPTIONS = [
@@ -128,6 +129,11 @@ def open_section(root, dashboard, usuario, section):
         show_products(root, usuario)
         return
 
+    if section == "Proveedores":
+        dashboard.destroy()
+        show_suppliers(root, usuario)
+        return
+
     if section == "Usuarios":
         try:
             user_repository.list_users(usuario.get("id"))
@@ -202,6 +208,25 @@ def show_products(root, usuario):
     ).pack(anchor="w", padx=10, pady=10)
 
     ProductsView(products_screen).pack(
+        fill="both",
+        expand=True,
+    )
+
+def show_suppliers(root, usuario):
+    suppliers_screen = ttk.Frame(root)
+    suppliers_screen.pack(fill="both", expand=True)
+
+    ttk.Button(
+        suppliers_screen,
+        text="← Volver al menú",
+        command=lambda: return_to_dashboard(
+            suppliers_screen,
+            root,
+            usuario,
+        ),
+    ).pack(anchor="w", padx=10, pady=10)
+
+    SuppliersView(suppliers_screen).pack(
         fill="both",
         expand=True,
     )

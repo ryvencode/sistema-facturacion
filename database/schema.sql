@@ -1,9 +1,21 @@
-
 -- Sistema de facturación
 -- Esquema inicial de la base de datos
 
 --Tabla de Clientes
 CREATE TABLE IF NOT EXISTS clientes (
+    id INTEGER PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    documento TEXT UNIQUE,
+    telefono TEXT,
+    direccion TEXT,
+    correo TEXT,
+    activo INTEGER NOT NULL DEFAULT 1
+        CHECK (activo IN (0, 1)),
+    fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabla de proveedores
+CREATE TABLE IF NOT EXISTS proveedores (
     id INTEGER PRIMARY KEY,
     nombre TEXT NOT NULL,
     documento TEXT UNIQUE,
@@ -28,6 +40,60 @@ CREATE TABLE IF NOT EXISTS productos (
     activo INTEGER NOT NULL DEFAULT 1
         CHECK (activo IN (0, 1)),
     fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabla cabecera de compras confirmadas
+CREATE TABLE IF NOT EXISTS compras (
+    id INTEGER PRIMARY KEY,
+    numero_compra TEXT NOT NULL UNIQUE,
+    proveedor_id INTEGER NOT NULL,
+    usuario_id INTEGER NOT NULL,
+    fecha TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    subtotal_centavos INTEGER NOT NULL
+        CHECK (subtotal_centavos >= 0),
+    itbis_basis_points INTEGER NOT NULL DEFAULT 1800
+        CHECK (itbis_basis_points >= 0),
+    itbis_centavos INTEGER NOT NULL DEFAULT 0
+        CHECK (itbis_centavos >= 0),
+    total_centavos INTEGER NOT NULL
+        CHECK (total_centavos >= 0),
+
+    FOREIGN KEY (proveedor_id)
+        REFERENCES proveedores(id)
+        ON DELETE RESTRICT,
+
+    FOREIGN KEY (usuario_id)
+        REFERENCES usuarios(id)
+        ON DELETE RESTRICT,
+
+    CHECK (
+        total_centavos =
+        subtotal_centavos + itbis_centavos
+    )
+);
+
+-- Tabla de lineas de compras
+CREATE TABLE IF NOT EXISTS detalles_compra (
+    id INTEGER PRIMARY KEY,
+    compra_id INTEGER NOT NULL,
+    producto_id INTEGER NOT NULL,
+    cantidad INTEGER NOT NULL
+        CHECK (cantidad > 0),
+    costo_unitario_centavos INTEGER NOT NULL
+        CHECK (costo_unitario_centavos >= 0),
+    subtotal_linea_centavos INTEGER NOT NULL
+        CHECK (
+            subtotal_linea_centavos =
+            cantidad * costo_unitario_centavos
+        ),
+
+    FOREIGN KEY (compra_id)
+        REFERENCES compras(id)
+        ON DELETE RESTRICT,
+
+    FOREIGN KEY (producto_id)
+        REFERENCES productos(id)
+        ON DELETE RESTRICT
 );
 
 --Tabla Cabecera de las facturas
@@ -80,7 +146,7 @@ CREATE TABLE IF NOT EXISTS detalles_factura (
         ON DELETE RESTRICT
 );
 
--- Índices para agilizar las consultas frecuentes
+-- Indices para agilizar las consultas frecuentes
 CREATE INDEX IF NOT EXISTS idx_facturas_cliente
     ON facturas(cliente_id);
 
@@ -92,3 +158,30 @@ CREATE INDEX IF NOT EXISTS idx_detalles_factura
 
 CREATE INDEX IF NOT EXISTS idx_detalles_producto
     ON detalles_factura(producto_id);
+
+CREATE INDEX IF NOT EXISTS idx_compras_proveedor
+    ON compras(proveedor_id);
+
+CREATE INDEX IF NOT EXISTS idx_compras_usuario
+    ON compras(usuario_id);
+
+CREATE INDEX IF NOT EXISTS idx_compras_fecha
+    ON compras(fecha);
+
+CREATE INDEX IF NOT EXISTS idx_detalles_compra
+    ON detalles_compra(compra_id);
+
+CREATE INDEX IF NOT EXISTS idx_detalles_compra_producto
+    ON detalles_compra(producto_id);
+
+-- Tabla de usuarios
+CREATE TABLE IF NOT EXISTS usuarios (
+    id INTEGER PRIMARY KEY,
+    nombre_usuario TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    rol TEXT NOT NULL
+        CHECK (rol IN ('admin', 'empleado')),
+    activo INTEGER NOT NULL DEFAULT 1
+        CHECK (activo IN (0, 1)),
+    fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

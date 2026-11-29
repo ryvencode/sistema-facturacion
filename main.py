@@ -6,6 +6,9 @@ from repositories import user_repository
 from ui.customers_view import CustomersView
 from ui.login_view import LoginView
 from ui.products_view import ProductsView
+from ui.purchases_view import PurchasesView
+from ui.reports_view import ReportsView
+from ui.sales_view import SalesView
 from ui.suppliers_view import SuppliersView
 from ui.users_view import UsersView
 
@@ -134,6 +137,16 @@ def open_section(root, dashboard, usuario, section):
         show_suppliers(root, usuario)
         return
 
+    if section == "Ventas":
+        dashboard.destroy()
+        show_sales(root, usuario)
+        return
+
+    if section == "Compras":
+        dashboard.destroy()
+        show_purchases(root, usuario)
+        return
+
     if section == "Usuarios":
         try:
             user_repository.list_users(usuario.get("id"))
@@ -147,6 +160,11 @@ def open_section(root, dashboard, usuario, section):
 
         dashboard.destroy()
         show_users(root, usuario)
+        return
+
+    if section == "Reportes":
+        dashboard.destroy()
+        show_reports(root, usuario)
         return
 
     messagebox.showinfo(
@@ -227,6 +245,63 @@ def show_suppliers(root, usuario):
     ).pack(anchor="w", padx=10, pady=10)
 
     SuppliersView(suppliers_screen).pack(
+        fill="both",
+        expand=True,
+    )
+
+def show_sales(root, usuario):
+    sales_screen = ttk.Frame(root)
+    sales_screen.pack(fill="both", expand=True)
+
+    ttk.Button(
+        sales_screen,
+        text="← Volver al menú",
+        command=lambda: return_to_dashboard(
+            sales_screen,
+            root,
+            usuario,
+        ),
+    ).pack(anchor="w", padx=10, pady=10)
+
+    SalesView(sales_screen).pack(
+        fill="both",
+        expand=True,
+    )
+
+def show_purchases(root, usuario):
+    purchases_screen = ttk.Frame(root)
+    purchases_screen.pack(fill="both", expand=True)
+
+    ttk.Button(
+        purchases_screen,
+        text="← Volver al menú",
+        command=lambda: return_to_dashboard(
+            purchases_screen,
+            root,
+            usuario,
+        ),
+    ).pack(anchor="w", padx=10, pady=10)
+
+    PurchasesView(purchases_screen, usuario).pack(
+        fill="both",
+        expand=True,
+    )
+
+def show_reports(root, usuario):
+    reports_screen = ttk.Frame(root)
+    reports_screen.pack(fill="both", expand=True)
+
+    ttk.Button(
+        reports_screen,
+        text="← Volver al menú",
+        command=lambda: return_to_dashboard(
+            reports_screen,
+            root,
+            usuario,
+        ),
+    ).pack(anchor="w", padx=10, pady=10)
+
+    ReportsView(reports_screen).pack(
         fill="both",
         expand=True,
     )

@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from repositories import purchase_repository as purchases
+from tests.db_test_utils import WorkspaceTemporaryDatabase
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -12,23 +13,18 @@ SCHEMA_PATH = PROJECT_DIR / "database" / "schema.sql"
 
 class TestPurchaseRepository(unittest.TestCase):
     def setUp(self):
-        self.database_uri = (
-            f"file:purchases-{self._testMethodName}?mode=memory&cache=shared"
-        )
-        original_connect = sqlite3.connect
-        self.connection = original_connect(self.database_uri, uri=True)
+        self.temporary_db = WorkspaceTemporaryDatabase()
+        self.db_path = Path(self.temporary_db.name)
+        self.connection = sqlite3.connect(self.db_path)
         self.connection.row_factory = sqlite3.Row
         self.connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-        self.connect_patch = patch.object(
-            purchases.sqlite3,
-            "connect",
-            lambda _path: original_connect(self.database_uri, uri=True),
-        )
+        self.connect_patch = patch.object(purchases, "DB_PATH", self.db_path)
         self.connect_patch.start()
 
     def tearDown(self):
         self.connect_patch.stop()
         self.connection.close()
+        self.temporary_db.cleanup()
 
     def _supplier(self, active=1):
         cursor = self.connection.execute(
@@ -225,7 +221,8 @@ class TestPurchaseRepository(unittest.TestCase):
 
 class TestPurchaseSchema(unittest.TestCase):
     def test_schema_crea_compras_de_forma_idempotente(self):
-        connection = sqlite3.connect(":memory:")
+        temporary_db = WorkspaceTemporaryDatabase()
+        connection = sqlite3.connect(temporary_db.name)
         try:
             schema = SCHEMA_PATH.read_text(encoding="utf-8")
             connection.executescript(schema)
@@ -263,9 +260,11 @@ class TestPurchaseSchema(unittest.TestCase):
             )
         finally:
             connection.close()
+            temporary_db.cleanup()
 
     def test_restricciones_y_referencias_de_compras(self):
-        connection = sqlite3.connect(":memory:")
+        temporary_db = WorkspaceTemporaryDatabase()
+        connection = sqlite3.connect(temporary_db.name)
         try:
             connection.execute("PRAGMA foreign_keys = ON")
             connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -299,6 +298,7 @@ class TestPurchaseSchema(unittest.TestCase):
                         connection.execute(statement)
         finally:
             connection.close()
+            temporary_db.cleanup()
 
 
 if __name__ == "__main__":

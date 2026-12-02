@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from database import init_db
 from repositories import supplier_repository as suppliers
+from tests.db_test_utils import WorkspaceTemporaryDatabase
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -13,24 +14,19 @@ SCHEMA_PATH = PROJECT_DIR / "database" / "schema.sql"
 
 class TestSupplierRepository(unittest.TestCase):
     def setUp(self):
-        self.database_uri = (
-            f"file:supplier-{self._testMethodName}?mode=memory&cache=shared"
-        )
-        original_connect = sqlite3.connect
-        self.anchor_connection = original_connect(self.database_uri, uri=True)
+        self.temporary_db = WorkspaceTemporaryDatabase()
+        self.db_path = Path(self.temporary_db.name)
+        self.anchor_connection = sqlite3.connect(self.db_path)
         self.anchor_connection.executescript(
             SCHEMA_PATH.read_text(encoding="utf-8")
         )
-        self.db_patch = patch.object(
-            suppliers.sqlite3,
-            "connect",
-            lambda _path: original_connect(self.database_uri, uri=True),
-        )
+        self.db_patch = patch.object(suppliers, "DB_PATH", self.db_path)
         self.db_patch.start()
 
     def tearDown(self):
         self.db_patch.stop()
         self.anchor_connection.close()
+        self.temporary_db.cleanup()
 
     def _register_supplier(self, **overrides):
         data = {
@@ -131,46 +127,22 @@ class TestSupplierRepository(unittest.TestCase):
 
 class TestSupplierSchema(unittest.TestCase):
     def test_inicializacion_crea_proveedores_y_preserva_datos(self):
-        database_uri = "file:supplier-schema?mode=memory&cache=shared"
-        original_connect = sqlite3.connect
-        anchor_connection = original_connect(database_uri, uri=True)
-        connect_patch = patch.object(
-            init_db.sqlite3,
-            "connect",
-            lambda _path: original_connect(database_uri, uri=True),
-        )
+        temporary_db = WorkspaceTemporaryDatabase()
+        database_path = Path(temporary_db.name)
         try:
-            with connect_patch:
-                init_db.initialize_database()
-                columns = anchor_connection.execute(
-                    "PRAGMA table_info(proveedores)"
-                ).fetchall()
-                self.assertEqual(
-                    [column[1] for column in columns],
-                    [
-                        "id",
-                        "nombre",
-                        "documento",
-                        "telefono",
-                        "direccion",
-                        "correo",
-                        "activo",
-                        "fecha_creacion",
-                    ],
-                )
-                anchor_connection.execute(
-                    "INSERT INTO proveedores (nombre) VALUES ('Persistente')"
-                )
-                anchor_connection.commit()
-                init_db.initialize_database()
-                self.assertEqual(
-                    anchor_connection.execute(
-                        "SELECT nombre FROM proveedores"
-                    ).fetchone()[0],
-                    "Persistente",
-                )
+            init_db.initialize_database(db_path=database_path)
+            connection = sqlite3.connect(database_path)
+            columns = connection.execute("PRAGMA table_info(proveedores)").fetchall()
+            self.assertEqual([column[1] for column in columns], ["id", "nombre", "documento", "telefono", "direccion", "correo", "activo", "fecha_creacion"])
+            connection.execute("INSERT INTO proveedores (nombre) VALUES ('Persistente')")
+            connection.commit()
+            connection.close()
+            init_db.initialize_database(db_path=database_path)
+            connection = sqlite3.connect(database_path)
+            self.assertEqual(connection.execute("SELECT nombre FROM proveedores").fetchone()[0], "Persistente")
+            connection.close()
         finally:
-            anchor_connection.close()
+            temporary_db.cleanup()
 
 
 if __name__ == "__main__":

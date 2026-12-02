@@ -1,10 +1,10 @@
 import sqlite3
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from repositories import user_repository
+from tests.db_test_utils import WorkspaceTemporaryDatabase
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -14,8 +14,8 @@ SCHEMA_PATH = PROJECT_DIR / "database" / "schema.sql"
 class TestUserRepository(unittest.TestCase):
 
     def setUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
-        self.db_path = Path(self.temp_dir.name) / "test_facturacion.db"
+        self.temp_dir = WorkspaceTemporaryDatabase()
+        self.db_path = Path(self.temp_dir.name)
 
         connection = sqlite3.connect(self.db_path)
         try:

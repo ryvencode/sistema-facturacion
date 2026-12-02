@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from repositories import sales_repository as sales
+from tests.db_test_utils import WorkspaceTemporaryDatabase
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -12,23 +13,18 @@ SCHEMA_PATH = PROJECT_DIR / "database" / "schema.sql"
 
 class TestSalesRepository(unittest.TestCase):
     def setUp(self):
-        self.database_uri = (
-            f"file:sales-{self._testMethodName}?mode=memory&cache=shared"
-        )
-        original_connect = sqlite3.connect
-        self.connection = original_connect(self.database_uri, uri=True)
+        self.temporary_db = WorkspaceTemporaryDatabase()
+        self.db_path = Path(self.temporary_db.name)
+        self.connection = sqlite3.connect(self.db_path)
         self.connection.row_factory = sqlite3.Row
         self.connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-        self.connect_patch = patch.object(
-            sales.sqlite3,
-            "connect",
-            lambda _path: original_connect(self.database_uri, uri=True),
-        )
+        self.connect_patch = patch.object(sales, "DB_PATH", self.db_path)
         self.connect_patch.start()
 
     def tearDown(self):
         self.connect_patch.stop()
         self.connection.close()
+        self.temporary_db.cleanup()
 
     def _customer(self, active=1):
         cursor = self.connection.execute(

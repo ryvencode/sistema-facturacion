@@ -27,7 +27,43 @@ CREATE TABLE IF NOT EXISTS proveedores (
     fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version TEXT PRIMARY KEY,
+    applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Tabla de Productos e inventario
+CREATE TABLE IF NOT EXISTS categorias (
+    id INTEGER PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    descripcion TEXT,
+    activo INTEGER NOT NULL DEFAULT 1 CHECK (activo IN (0, 1)),
+    fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_categorias_nombre_nocase
+    ON categorias(nombre COLLATE NOCASE);
+
+CREATE TABLE IF NOT EXISTS negocio (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    nombre_comercial TEXT NOT NULL,
+    razon_social TEXT,
+    rnc TEXT,
+    telefono TEXT,
+    correo TEXT,
+    direccion TEXT,
+    ciudad TEXT,
+    provincia TEXT,
+    pais TEXT,
+    logo_path TEXT,
+    fecha_actualizacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Semilla idempotente también disponible para consumidores que cargan el
+-- esquema directamente; la migración mantiene el backfill heredado.
+INSERT OR IGNORE INTO categorias (nombre, descripcion)
+VALUES ('Sin categoría', 'Categoría del sistema para productos sin clasificar.');
+
 CREATE TABLE IF NOT EXISTS productos (
     id INTEGER PRIMARY KEY,
     codigo TEXT NOT NULL UNIQUE,
@@ -39,6 +75,9 @@ CREATE TABLE IF NOT EXISTS productos (
         CHECK (cantidad_existencias >= 0),
     activo INTEGER NOT NULL DEFAULT 1
         CHECK (activo IN (0, 1)),
+    categoria_id INTEGER REFERENCES categorias(id) ON DELETE RESTRICT,
+    -- Nullable temporalmente para poder migrar instalaciones heredadas sin
+    -- reconstruir esta tabla; el repositorio exige una categoría activa.
     fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

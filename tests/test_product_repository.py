@@ -1,10 +1,10 @@
 import sqlite3
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from repositories import product_repository as products
+from tests.db_test_utils import WorkspaceTemporaryDatabase
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -14,8 +14,8 @@ SCHEMA_PATH = PROJECT_DIR / "database" / "schema.sql"
 class TestProductRepository(unittest.TestCase):
 
     def setUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
-        self.db_path = Path(self.temp_dir.name) / "test_facturacion.db"
+        self.temp_dir = WorkspaceTemporaryDatabase()
+        self.db_path = Path(self.temp_dir.name)
 
         connection = sqlite3.connect(self.db_path)
         try:
@@ -39,7 +39,18 @@ class TestProductRepository(unittest.TestCase):
             "descripcion": "Mouse ergonomico",
         }
         data.update(overrides)
+        if "categoria_id" not in data:
+            data["categoria_id"] = self._category_id()
         return products.register_product(**data)
+
+    def _category_id(self):
+        connection = sqlite3.connect(self.db_path)
+        try:
+            return connection.execute(
+                "SELECT id FROM categorias WHERE nombre = ?", ("Sin categoría",)
+            ).fetchone()[0]
+        finally:
+            connection.close()
 
     def _product_data(self, product_id):
         product = products.get_product_by_id(product_id)
@@ -156,6 +167,7 @@ class TestProductRepository(unittest.TestCase):
             precio_centavos=175000,
             cantidad_existencias=3,
             descripcion="Actualizado",
+            categoria_id=self._category_id(),
         )
 
         product = products.get_product_by_id(product_id)
@@ -178,6 +190,7 @@ class TestProductRepository(unittest.TestCase):
                 precio_centavos=1,
                 cantidad_existencias=0,
                 descripcion="No debe persistir",
+                categoria_id=self._category_id(),
             )
 
         self.assertEqual(self._product_data(first_id), original_data)
@@ -273,6 +286,18 @@ class TestProductRepository(unittest.TestCase):
         self.assertTrue(products.deactivate_product(product_id))
         self.assertFalse(products.deactivate_product(product_id))
         self.assertFalse(products.deactivate_product(9999))
+
+    def test_producto_nuevo_exige_categoria_activa(self):
+        with self.assertRaises(ValueError):
+            products.register_product("SIN-CAT", "Sin categoría", 100)
+
+        connection = sqlite3.connect(self.db_path)
+        connection.execute("INSERT INTO categorias (nombre, activo) VALUES ('Inactiva', 0)")
+        inactive_id = connection.execute("SELECT id FROM categorias WHERE nombre = 'Inactiva'").fetchone()[0]
+        connection.commit()
+        connection.close()
+        with self.assertRaises(ValueError):
+            products.register_product("INA", "Inactivo", 100, categoria_id=inactive_id)
 
 
 if __name__ == "__main__":

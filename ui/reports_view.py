@@ -1,17 +1,17 @@
-
 import sqlite3
 import tkinter as tk
-from tkinter import messagebox, ttk
+from datetime import datetime
+from tkinter import filedialog, messagebox, ttk
 
 from tkcalendar import DateEntry
 
 from repositories import report_repository as reports
-
+from repositories import business_repository as businesses
+from services.report_pdf import generate_report_pdf
 
 def format_price(centavos):
     """Muestra importes almacenados en centavos como pesos dominicanos."""
     return f"RD$ {centavos // 100:,}.{centavos % 100:02d}"
-
 
 class ReportsView(ttk.Frame):
 
@@ -19,6 +19,7 @@ class ReportsView(ttk.Frame):
         super().__init__(master, padding=16)
 
         self.report_type_var = tk.StringVar(value="Ventas")
+        self.current_report = None
 
         self._build_interface()
         self._connect_events()
@@ -109,6 +110,7 @@ class ReportsView(ttk.Frame):
             padx=(0, 15),
         )
 
+        # Acciones
         self.actions_frame = ttk.Frame(self)
         self.actions_frame.pack(
             fill="x",
@@ -121,6 +123,14 @@ class ReportsView(ttk.Frame):
             command=self._search_report,
         )
         self.search_button.pack(side="left")
+
+        self.export_button = ttk.Button(
+            self.actions_frame,
+            text="Exportar PDF",
+            command=self._export_pdf,
+            state="disabled",
+        )
+        self.export_button.pack(side="left", padx=(10, 0))
 
         # Área de resultados
         self.content_frame = ttk.Frame(self)
@@ -141,7 +151,7 @@ class ReportsView(ttk.Frame):
         report_type = self.report_type_var.get()
 
         # Los filtros de fechas solo se utilizan
-        # en los informes de ventas y compras
+        # en los informes de ventas y compras.
         if report_type in ("Ventas", "Compras"):
             self.filters_frame.pack(
                 fill="x",
@@ -155,7 +165,11 @@ class ReportsView(ttk.Frame):
 
     def _show_report_placeholder(self):
 
-        # Limpiar contenido anterior
+        # Invalidar el informe anterior.
+        self.current_report = None
+        self.export_button.configure(state="disabled")
+
+        # Limpiar contenido anterior.
         for widget in self.content_frame.winfo_children():
             widget.destroy()
 
@@ -209,15 +223,12 @@ class ReportsView(ttk.Frame):
             self._show_purchases_report(start_date, end_date)
             return
 
-        print(f"Informe: {report_type}")
-        print(f"Fecha inicial: {start_date}")
-        print(f"Fecha final: {end_date}")
-
     def _show_sales_report(self, start_date, end_date):
         """Consulta y presenta las facturas emitidas dentro del rango indicado."""
         try:
             sales = reports.get_sales_report(start_date, end_date)
             summary = reports.get_sales_summary(start_date, end_date)
+
         except sqlite3.Error as error:
             messagebox.showerror(
                 "Error de base de datos",
@@ -225,6 +236,7 @@ class ReportsView(ttk.Frame):
                 parent=self,
             )
             return
+
         except Exception as error:
             messagebox.showerror(
                 "Error al consultar",
@@ -232,6 +244,15 @@ class ReportsView(ttk.Frame):
                 parent=self,
             )
             return
+
+        self.current_report = {
+            "type": "Ventas",
+            "rows": sales,
+            "start_date": start_date,
+            "end_date": end_date,
+            "summary": summary,
+        }
+        self.export_button.configure(state="normal")
 
         for widget in self.content_frame.winfo_children():
             widget.destroy()
@@ -255,15 +276,24 @@ class ReportsView(ttk.Frame):
             ("ITBIS:", format_price(summary["impuesto_centavos"])),
             ("Total:", format_price(summary["total_centavos"])),
         )
+
         for column, (label, value) in enumerate(summary_values):
             summary_frame.columnconfigure(column * 2 + 1, weight=1)
-            ttk.Label(summary_frame, text=label).grid(
+
+            ttk.Label(
+                summary_frame,
+                text=label,
+            ).grid(
                 row=0,
                 column=column * 2,
                 sticky="e",
                 padx=(0, 6),
             )
-            ttk.Label(summary_frame, text=str(value)).grid(
+
+            ttk.Label(
+                summary_frame,
+                text=str(value),
+            ).grid(
                 row=0,
                 column=column * 2 + 1,
                 sticky="w",
@@ -287,11 +317,13 @@ class ReportsView(ttk.Frame):
             "impuesto_centavos",
             "total_centavos",
         )
+
         sales_table = ttk.Treeview(
             results_frame,
             columns=columns,
             show="headings",
         )
+
         for column, heading, width in (
             ("numero_factura", "Factura", 150),
             ("cliente", "Cliente", 220),
@@ -301,15 +333,22 @@ class ReportsView(ttk.Frame):
             ("total_centavos", "Total", 110),
         ):
             sales_table.heading(column, text=heading)
-            sales_table.column(column, width=width, minwidth=80, anchor="w")
+            sales_table.column(
+                column,
+                width=width,
+                minwidth=80,
+                anchor="w",
+            )
 
         sales_table.grid(row=0, column=0, sticky="nsew")
+
         scrollbar = ttk.Scrollbar(
             results_frame,
             orient="vertical",
             command=sales_table.yview,
         )
         scrollbar.grid(row=0, column=1, sticky="ns")
+
         sales_table.configure(yscrollcommand=scrollbar.set)
 
         for sale in sales:
@@ -337,6 +376,7 @@ class ReportsView(ttk.Frame):
         """Consulta y presenta las compras registradas dentro del rango indicado."""
         try:
             purchases = reports.get_purchases_report(start_date, end_date)
+
         except sqlite3.Error as error:
             messagebox.showerror(
                 "Error de base de datos",
@@ -344,6 +384,7 @@ class ReportsView(ttk.Frame):
                 parent=self,
             )
             return
+
         except Exception as error:
             messagebox.showerror(
                 "Error al consultar",
@@ -351,6 +392,15 @@ class ReportsView(ttk.Frame):
                 parent=self,
             )
             return
+
+        self.current_report = {
+            "type": "Compras",
+            "rows": purchases,
+            "start_date": start_date,
+            "end_date": end_date,
+            "summary": None,
+        }
+        self.export_button.configure(state="normal")
 
         for widget in self.content_frame.winfo_children():
             widget.destroy()
@@ -378,11 +428,13 @@ class ReportsView(ttk.Frame):
             "impuesto_centavos",
             "total_centavos",
         )
+
         purchases_table = ttk.Treeview(
             results_frame,
             columns=columns,
             show="headings",
         )
+
         for column, heading, width in (
             ("numero_compra", "Compra", 150),
             ("proveedor", "Proveedor", 220),
@@ -392,15 +444,22 @@ class ReportsView(ttk.Frame):
             ("total_centavos", "Total", 110),
         ):
             purchases_table.heading(column, text=heading)
-            purchases_table.column(column, width=width, minwidth=80, anchor="w")
+            purchases_table.column(
+                column,
+                width=width,
+                minwidth=80,
+                anchor="w",
+            )
 
         purchases_table.grid(row=0, column=0, sticky="nsew")
+
         scrollbar = ttk.Scrollbar(
             results_frame,
             orient="vertical",
             command=purchases_table.yview,
         )
         scrollbar.grid(row=0, column=1, sticky="ns")
+
         purchases_table.configure(yscrollcommand=scrollbar.set)
 
         for purchase in purchases:
@@ -427,7 +486,10 @@ class ReportsView(ttk.Frame):
     def _show_inventory_report(self):
         """Consulta y presenta todos los productos, incluso los inactivos."""
         try:
-            products = reports.get_inventory_report(low_stock_threshold=5)
+            products = reports.get_inventory_report(
+                low_stock_threshold=5
+            )
+
         except sqlite3.Error as error:
             messagebox.showerror(
                 "Error de base de datos",
@@ -435,6 +497,7 @@ class ReportsView(ttk.Frame):
                 parent=self,
             )
             return
+
         except Exception as error:
             messagebox.showerror(
                 "Error al consultar",
@@ -442,6 +505,15 @@ class ReportsView(ttk.Frame):
                 parent=self,
             )
             return
+
+        self.current_report = {
+            "type": "Inventario",
+            "rows": products,
+            "start_date": None,
+            "end_date": None,
+            "summary": None,
+        }
+        self.export_button.configure(state="normal")
 
         for widget in self.content_frame.winfo_children():
             widget.destroy()
@@ -468,11 +540,13 @@ class ReportsView(ttk.Frame):
             "cantidad_existencias",
             "estado_inventario",
         )
+
         inventory_table = ttk.Treeview(
             results_frame,
             columns=columns,
             show="headings",
         )
+
         for column, heading, width in (
             ("codigo", "Código", 130),
             ("nombre", "Producto", 250),
@@ -481,15 +555,22 @@ class ReportsView(ttk.Frame):
             ("estado_inventario", "Estado", 130),
         ):
             inventory_table.heading(column, text=heading)
-            inventory_table.column(column, width=width, minwidth=80, anchor="w")
+            inventory_table.column(
+                column,
+                width=width,
+                minwidth=80,
+                anchor="w",
+            )
 
         inventory_table.grid(row=0, column=0, sticky="nsew")
+
         scrollbar = ttk.Scrollbar(
             results_frame,
             orient="vertical",
             command=inventory_table.yview,
         )
         scrollbar.grid(row=0, column=1, sticky="ns")
+
         inventory_table.configure(yscrollcommand=scrollbar.set)
 
         for product in products:
@@ -516,6 +597,7 @@ class ReportsView(ttk.Frame):
         """Consulta y presenta todos los clientes, incluso los inactivos."""
         try:
             customers = reports.get_customers_report()
+
         except sqlite3.Error as error:
             messagebox.showerror(
                 "Error de base de datos",
@@ -523,6 +605,7 @@ class ReportsView(ttk.Frame):
                 parent=self,
             )
             return
+
         except Exception as error:
             messagebox.showerror(
                 "Error al consultar",
@@ -530,6 +613,15 @@ class ReportsView(ttk.Frame):
                 parent=self,
             )
             return
+
+        self.current_report = {
+            "type": "Clientes",
+            "rows": customers,
+            "start_date": None,
+            "end_date": None,
+            "summary": None,
+        }
+        self.export_button.configure(state="normal")
 
         for widget in self.content_frame.winfo_children():
             widget.destroy()
@@ -557,11 +649,13 @@ class ReportsView(ttk.Frame):
             "correo",
             "activo",
         )
+
         customers_table = ttk.Treeview(
             results_frame,
             columns=columns,
             show="headings",
         )
+
         for column, heading, width in (
             ("nombre", "Nombre", 180),
             ("documento", "Documento", 140),
@@ -571,15 +665,22 @@ class ReportsView(ttk.Frame):
             ("activo", "Estado", 100),
         ):
             customers_table.heading(column, text=heading)
-            customers_table.column(column, width=width, minwidth=80, anchor="w")
+            customers_table.column(
+                column,
+                width=width,
+                minwidth=80,
+                anchor="w",
+            )
 
         customers_table.grid(row=0, column=0, sticky="nsew")
+
         scrollbar = ttk.Scrollbar(
             results_frame,
             orient="vertical",
             command=customers_table.yview,
         )
         scrollbar.grid(row=0, column=1, sticky="ns")
+
         customers_table.configure(yscrollcommand=scrollbar.set)
 
         for customer in customers:
@@ -602,3 +703,63 @@ class ReportsView(ttk.Frame):
                 results_frame,
                 text="No se encontraron clientes registrados.",
             ).grid(row=1, column=0, sticky="w", pady=(10, 0))
+
+    def _export_pdf(self):
+        """Exporta a PDF el informe que se encuentra actualmente consultado."""
+        if not self.current_report:
+            messagebox.showwarning(
+                "Sin informe",
+                "Primero debe consultar un informe.",
+                parent=self,
+            )
+            return
+
+        report_type = self.current_report["type"]
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+        output_path = filedialog.asksaveasfilename(
+            parent=self,
+            title="Guardar informe PDF",
+            defaultextension=".pdf",
+            initialfile=f"informe_{report_type.lower()}_{timestamp}.pdf",
+            filetypes=[
+                ("Documento PDF", "*.pdf"),
+            ],
+        )
+
+        if not output_path:
+            return
+
+        try:
+            business = businesses.get_business()
+
+            generate_report_pdf(
+                output_path=output_path,
+                report_type=report_type,
+                rows=self.current_report["rows"],
+                business=business,
+                start_date=self.current_report["start_date"],
+                end_date=self.current_report["end_date"],
+                summary=self.current_report["summary"],
+            )
+
+            messagebox.showinfo(
+                "Exportación completada",
+                f"El informe de {report_type.lower()} se exportó correctamente.\n\n"
+                f"Ubicación:\n{output_path}",
+                parent=self,
+            )
+
+        except (OSError, ValueError) as error:
+            messagebox.showerror(
+                "Error al exportar",
+                f"No se pudo guardar el informe PDF.\n\n{error}",
+                parent=self,
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Error inesperado",
+                f"Ocurrió un error al generar el PDF.\n\n{error}",
+                parent=self,
+            )

@@ -3,8 +3,10 @@ from tkinter import messagebox, ttk
 
 from database.init_db import initialize_database
 from repositories import user_repository
+from ui.about_view import AboutView
 from ui.customers_view import CustomersView
 from ui.login_view import LoginView
+from ui.maintainer_view import MaintainerView
 from ui.products_view import ProductsView
 from ui.purchases_view import PurchasesView
 from ui.reports_view import ReportsView
@@ -21,7 +23,7 @@ ADMIN_OPTIONS = [
     "Clientes",
     "Proveedores",
     "Reportes",
-    "Acerca de"
+    "Acerca de",
 ]
 
 EMPLOYEE_OPTIONS = [
@@ -29,7 +31,7 @@ EMPLOYEE_OPTIONS = [
     "Compras",
     "Clientes",
     "Proveedores",
-    "Acerca de"
+    "Acerca de",
 ]
 
 def show_login(root):
@@ -106,17 +108,26 @@ def show_dashboard(root, usuario):
 
 def open_section(root, dashboard, usuario, section):
     if section == "Acerca de":
-        messagebox.showinfo(
-            "Acerca de",
-            "Sistema de Facturación\n"
-            "Aplicación de escritorio para Windows.",
-            parent=root,
-        )
+        dashboard.destroy()
+        show_about(root, usuario)
         return
 
     if section == "Clientes":
         dashboard.destroy()
         show_customers(root, usuario)
+        return
+
+    if section == "Mantenedor":
+        if usuario["rol"] != "admin":
+            messagebox.showerror(
+                "Acceso denegado",
+                "No tiene permisos para acceder al mantenedor.",
+                parent=root,
+            )
+            return
+
+        dashboard.destroy()
+        show_maintainer(root, usuario)
         return
 
     if section == "Productos":
@@ -192,21 +203,21 @@ def show_customers(root, usuario):
         expand=True,
     )
 
-def show_users(root, usuario):
-    users_screen = ttk.Frame(root)
-    users_screen.pack(fill="both", expand=True)
+def show_maintainer(root, usuario):
+    maintainer_screen = ttk.Frame(root)
+    maintainer_screen.pack(fill="both", expand=True)
 
     ttk.Button(
-        users_screen,
+        maintainer_screen,
         text="← Volver al menú",
         command=lambda: return_to_dashboard(
-            users_screen,
+            maintainer_screen,
             root,
             usuario,
         ),
     ).pack(anchor="w", padx=10, pady=10)
 
-    UsersView(users_screen, usuario).pack(
+    MaintainerView(maintainer_screen, usuario).pack(
         fill="both",
         expand=True,
     )
@@ -302,6 +313,44 @@ def show_reports(root, usuario):
     ).pack(anchor="w", padx=10, pady=10)
 
     ReportsView(reports_screen).pack(
+        fill="both",
+        expand=True,
+    )
+
+def show_about(root, usuario):
+    about_screen = ttk.Frame(root)
+    about_screen.pack(fill="both", expand=True)
+
+    ttk.Button(
+        about_screen,
+        text="← Volver al menú",
+        command=lambda: return_to_dashboard(
+            about_screen,
+            root,
+            usuario,
+        ),
+    ).pack(anchor="w", padx=10, pady=10)
+
+    AboutView(about_screen).pack(
+        fill="both",
+        expand=True,
+    )
+
+def show_users(root, usuario):
+    users_screen = ttk.Frame(root)
+    users_screen.pack(fill="both", expand=True)
+
+    ttk.Button(
+        users_screen,
+        text="← Volver al menú",
+        command=lambda: return_to_dashboard(
+            users_screen,
+            root,
+            usuario,
+        ),
+    ).pack(anchor="w", padx=10, pady=10)
+
+    UsersView(users_screen, usuario).pack(
         fill="both",
         expand=True,
     )
